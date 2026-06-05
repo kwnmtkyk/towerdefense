@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ネオン・グリッド・ディフェンダー (Neon Grid Defender)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Orbitron', sans-serif;
+            background-color: #05070c;
+            color: #e2e8f0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .neon-text {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.6), 0 0 20px rgba(0, 243, 255, 0.3);
+        }
+        .neon-border {
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2), inset 0 0 10px rgba(0, 243, 255, 0.1);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+        }
+        .neon-border-selected {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.6), inset 0 0 15px rgba(0, 243, 255, 0.3);
+            border: 2px solid rgba(0, 243, 255, 0.8);
+        }
+        .neon-btn-red {
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+        }
+        .neon-btn-red:hover {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.6);
+            background-color: rgba(239, 68, 68, 0.2);
+        }
+        /* スムーズなアニメーション用 */
+        .transition-all-custom {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        canvas {
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-2 md:p-4 overflow-x-hidden">
+
+    <!-- ヘッダーエリア -->
+    <header class="w-full max-w-6xl flex flex-col md:flex-row items-center justify-between gap-3 mb-2 px-2">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-400 flex items-center justify-center animate-pulse">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-black tracking-wider text-cyan-400 font-['Orbitron'] neon-text uppercase">Neon Grid Defender</h1>
+                <p class="text-xs text-slate-400">エネルギーコアを防衛せよ</p>
+            </div>
+        </div>
+        
+        <!-- ステータス表示板 -->
+        <div class="flex items-center gap-2 md:gap-4 bg-slate-900/60 p-2 rounded-xl neon-border backdrop-blur-md text-sm md:text-base">
+            <div class="flex items-center gap-1 px-2 border-r border-slate-700/50">
+                <span class="text-amber-400 font-bold font-['Orbitron'] text-base md:text-lg" id="stat-gold">500</span>
+                <span class="text-[10px] text-amber-500 font-bold">G</span>
+            </div>
+            <div class="flex items-center gap-1 px-2 border-r border-slate-700/50">
+                <span class="text-emerald-400 font-bold font-['Orbitron']" id="stat-wave">1</span>
+                <span class="text-[10px] text-emerald-500">WAVE</span>
+            </div>
+            <div class="flex items-center gap-1 px-2 border-r border-slate-700/50">
+                <span class="text-rose-500 font-bold font-['Orbitron']" id="stat-lives">20</span>
+                <span class="text-[10px] text-rose-500">コアHP</span>
+            </div>
+            <div class="flex items-center gap-1 px-2">
+                <span class="text-cyan-400 font-bold font-['Orbitron']" id="stat-score">0</span>
+                <span class="text-[10px] text-cyan-400">SCORE</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-4 gap-4 items-start flex-grow">
+        <!-- 左側：ゲームキャンバス (3/4カラム) -->
+        <div class="lg:col-span-3 flex flex-col gap-3 w-full">
+            <div class="relative bg-slate-950 rounded-2xl overflow-hidden neon-border flex items-center justify-center" id="canvas-container">
+                <!-- ゲーム画面 -->
+                <canvas id="game-canvas" class="block w-full h-auto cursor-pointer" width="800" height="480"></canvas>
+                
+                <!-- スタート画面オーバーレイ -->
+                <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center transition-all duration-300">
+                    <h2 class="text-3xl md:text-4xl font-extrabold tracking-widest text-cyan-400 font-['Orbitron'] mb-2 neon-text">NEON GRID DEFENDER</h2>
+                    <p class="text-slate-400 text-sm md:text-base max-w-md mb-6 leading-relaxed">
+                        グリッドのエネルギー回路を辿って侵入するサイバーウイルスを迎撃してください。様々な能力のタワーを配置・強化して、コアを守り抜け。
+                    </p>
+                    <button id="btn-start" class="px-8 py-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg shadow-lg shadow-cyan-500/20 transform hover:scale-105 transition-all-custom font-['Orbitron'] tracking-wider text-lg">
+                        SYSTEM DEPLOY
+                    </button>
+                    <div class="mt-8 text-xs text-slate-500 space-y-1">
+                        <p>💡 ヒント: タイルをクリックしてタワーを設置！設置済みタワーは強化/売却が可能。</p>
+                        <p>🔊 効果音が出ます。音量にご注意ください。</p>
+                    </div>
+                </div>
+
+                <!-- ゲームオーバー画面オーバーレイ -->
+                <div id="gameover-overlay" class="absolute inset-0 bg-red-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center hidden transition-all duration-300">
+                    <h2 class="text-4xl md:text-5xl font-extrabold tracking-widest text-red-500 font-['Orbitron'] mb-2 animate-bounce">SYSTEM COMPROMISED</h2>
+                    <p class="text-slate-300 text-sm md:text-base max-w-md mb-6 leading-relaxed">
+                        防衛システムが突破されました。コアがシャットダウンしました。
+                    </p>
+                    <div class="bg-slate-900/80 p-4 rounded-xl neon-border mb-6 w-64">
+                        <p class="text-xs text-slate-400 uppercase tracking-widest">最終スコア</p>
+                        <p class="text-3xl font-bold font-['Orbitron'] text-cyan-400" id="final-score">0</p>
+                        <p class="text-xs text-slate-500 mt-2" id="final-wave">WAVE 1 突破</p>
+                    </div>
+                    <button id="btn-restart" class="px-8 py-3 bg-red-500 hover:bg-red-400 text-white font-bold rounded-lg shadow-lg shadow-red-500/20 transform hover:scale-105 transition-all-custom font-['Orbitron'] tracking-wider text-lg">
+                        SYSTEM REBOOT
+                    </button>
+                </div>
+            </div>
+
+            <!-- ゲーム操作コントロールバー -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/40 p-3 rounded-xl neon-border backdrop-blur-md text-xs md:text-sm">
+                <div class="flex items-center gap-2">
+                    <button id="btn-next-wave" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all-custom flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                        </svg>
+                        ウェーブ開始
+                    </button>
+                    <label class="flex items-center gap-2 cursor-pointer bg-slate-800/50 hover:bg-slate-800 px-3 py-2 rounded-lg transition-all-custom">
+                        <input type="checkbox" id="chk-auto-wave" class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500">
+                        <span>自動進行</span>
+                    </label>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="flex rounded-lg overflow-hidden border border-slate-700">
+                        <button id="btn-speed-1" class="px-3 py-1.5 bg-cyan-500 text-slate-950 font-bold transition-all-custom">1x</button>
+                        <button id="btn-speed-2" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold transition-all-custom border-l border-slate-700">2x</button>
+                        <button id="btn-speed-4" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold transition-all-custom border-l border-slate-700">3x</button>
+                    </div>
+                    <button id="btn-sound" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-300 transition-all-custom" title="消音/消音解除">
+                        <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M12 18.75V5.25L7.75 9.5H4.5v5h3.25L12 18.75z" />
+                        </svg>
+                        <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                        </svg>
+                    </button>
+                    <button id="btn-reset-current" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-all-custom" title="最初からやり直す">
+                        リセット
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：ショップ & アップグレード詳細 (1/4カラム) -->
+        <div class="flex flex-col gap-4 w-full h-full">
+            <!-- タワーショップ -->
+            <div class="bg-slate-900/60 p-4 rounded-2xl neon-border backdrop-blur-md flex flex-col gap-3">
+                <h3 class="text-sm font-bold tracking-widest text-cyan-400 font-['Orbitron'] uppercase border-b border-slate-800 pb-2">タワーショップ</h3>
+                
+                <div class="grid grid-cols-2 lg:grid-cols-1 gap-2" id="tower-shop">
+                    <!-- タワー1: Gatling -->
+                    <button data-type="gatling" class="shop-item text-left p-2.5 rounded-xl border border-cyan-500/30 bg-slate-950/40 hover:bg-slate-950/80 transition-all-custom group flex gap-3 items-center">
+                        <div class="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center font-bold text-cyan-400 group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="8" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-cyan-200">パルスガトリング</span>
+                                <span class="text-xs font-bold font-['Orbitron'] text-amber-400">100G</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">高速射撃 / 単体攻撃</p>
+                        </div>
+                    </button>
+
+                    <!-- タワー2: Plasma -->
+                    <button data-type="plasma" class="shop-item text-left p-2.5 rounded-xl border border-red-500/30 bg-slate-950/40 hover:bg-slate-950/80 transition-all-custom group flex gap-3 items-center">
+                        <div class="w-10 h-10 rounded-lg bg-red-500/10 flex items-center justify-center font-bold text-red-400 group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2L2 22h20L12 2z" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-red-300">プラズマキャノン</span>
+                                <span class="text-xs font-bold font-['Orbitron'] text-amber-400">175G</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">広範囲爆破ダメージ</p>
+                        </div>
+                    </button>
+
+                    <!-- タワー3: Stasis -->
+                    <button data-type="stasis" class="shop-item text-left p-2.5 rounded-xl border border-amber-500/30 bg-slate-950/40 hover:bg-slate-950/80 transition-all-custom group flex gap-3 items-center">
+                        <div class="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center font-bold text-amber-400 group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="4" y="4" width="16" height="16" rx="2" />
+                                <circle cx="12" cy="12" r="2" />
+                            </svg>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-amber-300">ステイシスビーム</span>
+                                <span class="text-xs font-bold font-['Orbitron'] text-amber-400">125G</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">敵を減速(スロウ)させる</p>
+                        </div>
+                    </button>
+
+                    <!-- タワー4: Railgun -->
+                    <button data-type="railgun" class="shop-item text-left p-2.5 rounded-xl border border-purple-500/30 bg-slate-950/40 hover:bg-slate-950/80 transition-all-custom group flex gap-3 items-center">
+                        <div class="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center font-bold text-purple-400 group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M5 3h14v18H5z" stroke-linejoin="round"/>
+                                <path d="M12 3v18"/>
+                            </svg>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-purple-300">電磁レールガン</span>
+                                <span class="text-xs font-bold font-['Orbitron'] text-amber-400">250G</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">超射程・一撃高火力スナイパー</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- アップグレード・情報パネル -->
+            <div id="info-panel" class="bg-slate-900/60 p-4 rounded-2xl neon-border backdrop-blur-md flex-grow flex flex-col justify-between min-h-[180px]">
+                <div id="info-default" class="text-center py-6 text-slate-500 text-xs flex flex-col items-center justify-center h-full gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-600 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p>マップ上の設置可能マスにタワーを配置するか、設置済みのタワーを選択してください。</p>
+                </div>
+
+                <div id="info-detail" class="hidden flex flex-col h-full justify-between gap-3">
+                    <div>
+                        <div class="flex justify-between items-start border-b border-slate-800 pb-2">
+                            <div>
+                                <h4 class="font-bold text-sm text-cyan-300" id="detail-name">タワー名</h4>
+                                <span class="text-[10px] text-slate-500 font-['Orbitron'] uppercase" id="detail-level">Lv. 1</span>
+                            </div>
+                            <span class="text-xs bg-slate-950 px-2 py-1 rounded text-slate-400 border border-slate-800" id="detail-kills">Kills: 0</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-xs py-3 text-slate-400">
+                            <div>攻撃力: <strong class="text-slate-200 font-['Orbitron']" id="detail-damage">10</strong></div>
+                            <div>射程: <strong class="text-slate-200 font-['Orbitron']" id="detail-range">120</strong></div>
+                            <div>攻撃速度: <strong class="text-slate-200 font-['Orbitron']" id="detail-speed">1.2/s</strong></div>
+                            <div>効果: <strong class="text-cyan-400" id="detail-effect">なし</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button id="btn-upgrade" class="flex-grow py-2 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-extrabold rounded-lg shadow-md active:scale-95 transition-all-custom text-xs font-['Orbitron'] flex flex-col items-center justify-center">
+                            <span>UPGRADE</span>
+                            <span class="text-[10px] font-medium" id="upgrade-cost">Cost: 100G</span>
+                        </button>
+                        <button id="btn-sell" class="px-3 py-2 bg-slate-950 hover:bg-slate-900 text-red-400 hover:text-red-300 border border-red-900/30 rounded-lg active:scale-95 transition-all-custom text-xs font-bold flex flex-col items-center justify-center">
+                            <span>売却</span>
+                            <span class="text-[10px] font-['Orbitron']" id="sell-value">50G</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="w-full text-center py-2 text-[10px] text-slate-600 font-['Orbitron'] tracking-wide">
+        © 2026 NEON GRID DEFENDER SYSTEM // VER 1.0.0
+    </footer>
+
+    <script>
+        /* -------------------------------------------------------------
+         * 1. サウンドエフェクト・エンジン (Web Audio API)
+         * ------------------------------------------------------------- */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playShoot(type) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                if (type === 'gatling') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(150, now + 0.08);
+                    
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'plasma') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.2);
+                    
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'stasis') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.linearRampToValueAtTime(1000, now + 0.1);
+                    
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'railgun') {
+                    // 電磁スナイパー用の鋭く重いチャージ＆射撃音
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(1500, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.35);
+                    
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                }
+            }
+
+            playHit() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.setValueAtTime(50, now + 0.05);
+                
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            }
+
+            playUpgrade() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(400, now);
+                osc1.frequency.setValueAtTime(600, now + 0.08);
+                osc1.frequency.setValueAtTime(900, now + 0.16);
+                
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                
+                osc1.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.3);
+            }
+
+            playBaseHit() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(80, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.4);
+                
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        const SE = new SoundEngine();
+
+        /* -------------------------------------------------------------
+         * 2. グリッド & パス設定 (マップ構築)
+         * ------------------------------------------------------------- */
+        const GRID_COLS = 16;
+        const GRID_ROWS = 10;
+        const CELL_SIZE = 50; // キャンバス 800x500
+
+        // パスウェイポイント (x, y グリッド座標)
+        const PATH_GRID = [
+            {x: 0, y: 3},
+            {x: 3, y: 3},
+            {x: 3, y: 7},
+            {x: 7, y: 7},
+            {x: 7, y: 2},
+            {x: 11, y: 2},
+            {x: 11, y: 8},
+            {x: 15, y: 8}
+        ];
+
+        // 2つのグリッド間を結ぶ詳細座標を補間してパス配列を作成
+        function generateDetailedPath(gridWaypoints) {
+            const path = [];
+            for (let i = 0; i < gridWaypoints.length - 1; i++) {
+                const start = gridWaypoints[i];
+                const end = gridWaypoints[i + 1];
+                const dx = end.x - start.x;
+                const dy = end.y - start.y;
+                const steps = Math.max(Math.abs(dx), Math.abs(dy)) * CELL_SIZE;
+                
+                for (let step = 0; step < steps; step++) {
+                    const t = step / steps;
+                    path.push({
+                        x: (start.x + dx * t) * CELL_SIZE + CELL_SIZE / 2,
+                        y: (start.y + dy * t) * CELL_SIZE + CELL_SIZE / 2
+                    });
+                }
+            }
+            // 最後の終点追加
+            const last = gridWaypoints[gridWaypoints.length - 1];
+            path.push({
+                x: last.x * CELL_SIZE + CELL_SIZE / 2,
+                y: last.y * CELL_SIZE + CELL_SIZE / 2
+            });
+            return path;
+        }
+
+        const PATH_PIXELS = generateDetailedPath(PATH_GRID);
+
+        // 各セルがパスか置物かを判定するグリッドマップ
+        const GRID_MAP = [];
+        for (let r = 0; r < GRID_ROWS; r++) {
+            GRID_MAP[r] = [];
+            for (let c = 0; c < GRID_COLS; c++) {
+                GRID_MAP[r][c] = {
+                    type: 'empty', // 'empty', 'path', 'tower'
+                    towerIndex: -1
+                };
+            }
+        }
+
+        // ウェイポイント間を走査してグリッドを 'path' としてマーク
+        for (let i = 0; i < PATH_GRID.length - 1; i++) {
+            const start = PATH_GRID[i];
+            const end = PATH_GRID[i + 1];
+            const x1 = Math.min(start.x, end.x);
+            const x2 = Math.max(start.x, end.x);
+            const y1 = Math.min(start.y, end.y);
+            const y2 = Math.max(start.y, end.y);
+
+            for (let r = y1; r <= y2; r++) {
+                for (let c = x1; c <= x2; c++) {
+                    GRID_MAP[r][c].type = 'path';
+                }
+            }
+        }
+
+        /* -------------------------------------------------------------
+         * 3. タワー & 敵 & 各エンティティの基本データ
+         * ------------------------------------------------------------- */
+        const TOWER_TYPES = {
+            gatling: {
+                name: "ガトリング・パルス",
+                cost: 100,
+                range: 120,
+                damage: 8,
+                fireRate: 8, // 1秒あたりの攻撃回数
+                color: "#00F3FF",
+                glow: "rgba(0, 243, 255, 0.4)",
+                effect: "なし",
+                description: "超高速で電磁弾を発射し、敵を各個撃破します。"
+            },
+            plasma: {
+                name: "プラズマ・キャノン",
+                cost: 175,
+                range: 150,
+                damage: 45,
+                fireRate: 1.2,
+                color: "#FF3B30",
+                glow: "rgba(255, 59, 48, 0.4)",
+                effect: "爆発 (範囲 65)",
+                description: "着弾時に炸裂するプラズマ弾を発射。範囲内の全ての敵を巻き込みます。"
+            },
+            stasis: {
+                name: "ステイシス・ビーム",
+                cost: 125,
+                range: 110,
+                damage: 4,
+                fireRate: 4,
+                color: "#FFCC00",
+                glow: "rgba(255, 204, 0, 0.4)",
+                effect: "減速 40% (2秒)",
+                description: "エネルギー波を放ち、感染ウイルスの進行を40%スロウにします。"
+            },
+            railgun: {
+                name: "電磁レールガン",
+                cost: 250,
+                range: 280,
+                damage: 150,
+                fireRate: 0.4,
+                color: "#AF52DE",
+                glow: "rgba(175, 82, 222, 0.4)",
+                effect: "高威力・長射程",
+                description: "巨大スナイパーレール。発射間隔は長いものの、超長距離から圧倒的破壊力をもたらします。"
+            }
+        };
+
+        const ENEMY_TYPES = {
+            normal: {
+                name: "一般ワーム",
+                speed: 1.1,
+                hp: 55,
+                reward: 15,
+                size: 11,
+                color: "#34C759",
+                shape: "circle"
+            },
+            fast: {
+                name: "高速ローダー",
+                speed: 2.2,
+                hp: 30,
+                reward: 20,
+                size: 9,
+                color: "#FF9500",
+                shape: "triangle"
+            },
+            tank: {
+                name: "重装甲キャリア",
+                speed: 0.6,
+                hp: 180,
+                reward: 35,
+                size: 16,
+                color: "#5856D6",
+                shape: "square"
+            },
+            boss: {
+                name: "メガ・マスターコア",
+                speed: 0.4,
+                hp: 800,
+                reward: 120,
+                size: 22,
+                color: "#FF2D55",
+                shape: "hexagon"
+            }
+        };
+
+        /* -------------------------------------------------------------
+         * 4. ゲームのメインステートとクラス定義
+         * ------------------------------------------------------------- */
+        let state = {
+            gold: 320,
+            lives: 20,
+            score: 0,
+            wave: 0,
+            isPlaying: false,
+            isWaveActive: false,
+            gameSpeed: 1,
+            autoWave: false,
+            selectedShopType: null,
+            selectedTowerIndex: -1,
+            nextWaveTimer: null
+        };
+
+        let towers = [];
+        let enemies = [];
+        let projectiles = [];
+        let particles = [];
+        let hoveredCell = null; // {r, c}
+
+        const canvas = document.getElementById("game-canvas");
+        const ctx = canvas.getContext("2d");
+
+        /* --- 敵クラス --- */
+        class Enemy {
+            constructor(type, waveFactor) {
+                const base = ENEMY_TYPES[type];
+                this.type = type;
+                this.name = base.name;
+                this.speed = base.speed;
+                this.maxHp = Math.round(base.hp * waveFactor);
+                this.hp = this.maxHp;
+                this.reward = base.reward;
+                this.size = base.size;
+                this.color = base.color;
+                this.shape = base.shape;
+                
+                this.pathIndex = 0;
+                this.x = PATH_PIXELS[0].x;
+                this.y = PATH_PIXELS[0].y;
+                this.slowTimer = 0;
+                this.slowAmount = 0;
+                
+                // 撃退時のアニメーション用
+                this.dead = false;
+            }
+
+            update(speedMultiplier) {
+                if (this.dead) return;
+
+                // スロウ処理
+                let currentSpeed = this.speed;
+                if (this.slowTimer > 0) {
+                    currentSpeed *= (1 - this.slowAmount);
+                    this.slowTimer -= (1 / 60) * speedMultiplier;
+                }
+
+                // パス進行
+                this.pathIndex += Math.round(currentSpeed * speedMultiplier * 2.5); // スピード補正
+                if (this.pathIndex >= PATH_PIXELS.length) {
+                    this.reachEnd();
+                    return;
+                }
+
+                this.x = PATH_PIXELS[this.pathIndex].x;
+                this.y = PATH_PIXELS[this.pathIndex].y;
+            }
+
+            draw() {
+                ctx.save();
+                
+                // ネオン発光エフェクト
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 1.5;
+
+                ctx.beginPath();
+                if (this.shape === "circle") {
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (this.shape === "triangle") {
+                    // 三角形
+                    ctx.moveTo(this.x, this.y - this.size);
+                    ctx.lineTo(this.x + this.size, this.y + this.size);
+                    ctx.lineTo(this.x - this.size, this.y + this.size);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (this.shape === "square") {
+                    // 正方形を傾けた形 (菱形)
+                    ctx.rect(this.x - this.size, this.y - this.size, this.size * 2, this.size * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (this.shape === "hexagon") {
+                    // 六角形
+                    for (let i = 0; i < 6; i++) {
+                        const angle = (Math.PI / 3) * i;
+                        const px = this.x + Math.cos(angle) * this.size;
+                        const py = this.y + Math.sin(angle) * this.size;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // HPバー
+                const barW = this.size * 2;
+                const barH = 4;
+                const barX = this.x - this.size;
+                const barY = this.y - this.size - 8;
+                
+                ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+                ctx.shadowBlur = 0; // バーは光らせない
+                ctx.fillRect(barX, barY, barW, barH);
+                
+                const hpPercent = Math.max(0, this.hp / this.maxHp);
+                ctx.fillStyle = hpPercent > 0.4 ? "#34C759" : "#FF3B30";
+                ctx.fillRect(barX, barY, barW * hpPercent, barH);
+                
+                ctx.restore();
+            }
+
+            takeDamage(amount) {
+                this.hp -= amount;
+                if (this.hp <= 0 && !this.dead) {
+                    this.die();
+                } else {
+                    SE.playHit();
+                    createImpactSparks(this.x, this.y, this.color);
+                }
+            }
+
+            applySlow(amount, duration) {
+                this.slowAmount = Math.max(this.slowAmount, amount);
+                this.slowTimer = Math.max(this.slowTimer, duration);
+            }
+
+            die() {
+                this.dead = true;
+                state.gold += this.reward;
+                state.score += this.reward * 10;
+                updateUI();
+                createExplosion(this.x, this.y, this.color, 12);
+                SE.playHit();
+            }
+
+            reachEnd() {
+                this.dead = true;
+                state.lives--;
+                updateUI();
+                createExplosion(this.x, this.y, "#FF3B30", 20);
+                SE.playBaseHit();
+                
+                // 画面を少し揺らすエフェクト
+                shakeCanvas();
+
+                if (state.lives <= 0) {
+                    state.lives = 0;
+                    updateUI();
+                    endGame();
+                }
+            }
+        }
+
+        /* --- タワークラス --- */
+        class Tower {
+            constructor(type, gridX, gridY) {
+                const base = TOWER_TYPES[type];
+                this.type = type;
+                this.name = base.name;
+                this.gridX = gridX;
+                this.gridY = gridY;
+                this.x = gridX * CELL_SIZE + CELL_SIZE / 2;
+                this.y = gridY * CELL_SIZE + CELL_SIZE / 2;
+                this.color = base.color;
+                this.glow = base.glow;
+                
+                this.level = 1;
+                this.range = base.range;
+                this.damage = base.damage;
+                this.fireRate = base.fireRate;
+                
+                this.cooldown = 0; // 次の射撃までの残り時間 (フレーム)
+                this.kills = 0;
+                this.angle = 0; // 敵を向く角度
+            }
+
+            update(speedMultiplier) {
+                if (this.cooldown > 0) {
+                    this.cooldown -= (1 / 60) * speedMultiplier;
+                }
+
+                // 範囲内の敵を検索 (最も進んでいる敵を狙う)
+                let target = null;
+                let maxProgress = -1;
+
+                for (let i = 0; i < enemies.length; i++) {
+                    const enemy = enemies[i];
+                    if (enemy.dead) continue;
+                    
+                    const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+                    if (dist <= this.range) {
+                        if (enemy.pathIndex > maxProgress) {
+                            maxProgress = enemy.pathIndex;
+                            target = enemy;
+                        }
+                    }
+                }
+
+                if (target) {
+                    // ターゲットの方向に向きを変える
+                    this.angle = Math.atan2(target.y - this.y, target.x - this.x);
+
+                    // 攻撃可能なら射撃
+                    if (this.cooldown <= 0) {
+                        this.shoot(target);
+                        this.cooldown = 1 / this.fireRate;
+                    }
+                }
+            }
+
+            shoot(target) {
+                SE.playShoot(this.type);
+
+                if (this.type === 'gatling' || this.type === 'plasma') {
+                    // 実体弾プロジェクタイル
+                    projectiles.push(new Projectile(this, target));
+                } else if (this.type === 'stasis') {
+                    // 即時ビーム攻撃 + 鈍化
+                    target.takeDamage(this.damage);
+                    target.applySlow(0.40 + (this.level * 0.02), 2.0); // レベルアップでスロウ率が少し向上
+                    projectiles.push(new LaserEffect(this.x, this.y, target.x, target.y, this.color, 4));
+                } else if (this.type === 'railgun') {
+                    // 超強力ビーム
+                    target.takeDamage(this.damage);
+                    projectiles.push(new LaserEffect(this.x, this.y, target.x, target.y, this.color, 12));
+                    
+                    // レールガン衝撃波用の小スパークを直線上に散布
+                    for (let t = 0; t <= 1; t += 0.25) {
+                        const px = this.x + (target.x - this.x) * t;
+                        const py = this.y + (target.y - this.y) * t;
+                        createImpactSparks(px, py, this.color, 2);
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // ネオンサークル (台座)
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, CELL_SIZE / 2 - 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // タワーレベル表示ドット
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 0;
+                for (let i = 0; i < this.level; i++) {
+                    const dotAngle = (Math.PI * 2 / 5) * i - Math.PI / 2;
+                    const r = CELL_SIZE / 2 - 10;
+                    ctx.beginPath();
+                    ctx.arc(this.x + Math.cos(dotAngle) * r, this.y + Math.sin(dotAngle) * r, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 砲塔の回転と描写
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+
+                if (this.type === 'gatling') {
+                    // 連装バレル
+                    ctx.strokeRect(0, -6, 18, 4);
+                    ctx.strokeRect(0, 2, 18, 4);
+                    ctx.fillStyle = "#1e293b";
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (this.type === 'plasma') {
+                    // 太いプラズマキャノン
+                    ctx.strokeRect(0, -5, 20, 10);
+                    ctx.fillStyle = this.color;
+                    ctx.fillRect(16, -3, 6, 6); // 先端の発光ノズル
+                } else if (this.type === 'stasis') {
+                    // Y字のビームアミッター
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(14, -8);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(14, 8);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (this.type === 'railgun') {
+                    // 超電磁レール (平行な極板)
+                    ctx.strokeRect(0, -8, 26, 4);
+                    ctx.strokeRect(0, 4, 26, 4);
+                    // 充電コア
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath();
+                    ctx.arc(6, 0, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            upgrade() {
+                const upgradeCost = this.getUpgradeCost();
+                if (state.gold >= upgradeCost) {
+                    state.gold -= upgradeCost;
+                    this.level++;
+                    
+                    // ステータス上昇
+                    this.range = Math.round(this.range * 1.15);
+                    this.damage = Math.round(this.damage * 1.35);
+                    this.fireRate = Number((this.fireRate * 1.1).toFixed(1));
+                    
+                    SE.playUpgrade();
+                    createExplosion(this.x, this.y, this.color, 15);
+                    updateUI();
+                    selectTower(state.selectedTowerIndex); // 詳細パネルの再描写
+                }
+            }
+
+            getUpgradeCost() {
+                const base = TOWER_TYPES[this.type];
+                return Math.round(base.cost * 0.75 * this.level);
+            }
+
+            getSellValue() {
+                const base = TOWER_TYPES[this.type];
+                let investment = base.cost;
+                for (let i = 1; i < this.level; i++) {
+                    investment += Math.round(base.cost * 0.75 * i);
+                }
+                return Math.round(investment * 0.6);
+            }
+        }
+
+        /* --- プロジェクタイル (弾) クラス --- */
+        class Projectile {
+            constructor(tower, target) {
+                this.tower = tower;
+                this.target = target;
+                this.x = tower.x;
+                this.y = tower.y;
+                this.color = tower.color;
+                this.speed = tower.type === 'plasma' ? 5 : 8;
+                this.damage = tower.damage;
+                this.type = tower.type;
+                this.dead = false;
+            }
+
+            update(speedMultiplier) {
+                if (this.dead) return;
+
+                // ターゲットが倒れている場合は、最後の座標を目指すか消滅
+                if (this.target.dead) {
+                    this.dead = true;
+                    return;
+                }
+
+                const dx = this.target.x - this.x;
+                const dy = this.target.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < this.speed * speedMultiplier) {
+                    this.hit();
+                } else {
+                    this.x += (dx / dist) * this.speed * speedMultiplier;
+                    this.y += (dy / dist) * this.speed * speedMultiplier;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+
+                ctx.beginPath();
+                if (this.type === 'plasma') {
+                    ctx.arc(this.x, this.y, 6, 0, Math.PI * 2);
+                } else {
+                    // 通常のレーザー光弾 (尾を引く)
+                    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+
+            hit() {
+                this.dead = true;
+                
+                if (this.type === 'plasma') {
+                    // 範囲爆発ダメージ
+                    const explosionRadius = 65;
+                    createExplosion(this.x, this.y, this.color, 24);
+                    
+                    enemies.forEach(enemy => {
+                        if (!enemy.dead) {
+                            const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+                            if (dist <= explosionRadius) {
+                                enemy.takeDamage(this.damage);
+                                if (enemy.dead) this.tower.kills++;
+                            }
+                        }
+                    });
+                } else {
+                    // 単体ヒット
+                    this.target.takeDamage(this.damage);
+                    if (this.target.dead) {
+                        this.tower.kills++;
+                    }
+                }
+            }
+        }
+
+        /* --- レーザー演出エフェクト (一時描画用) --- */
+        class LaserEffect {
+            constructor(sx, sy, tx, ty, color, width) {
+                this.sx = sx;
+                this.sy = sy;
+                this.tx = tx;
+                this.ty = ty;
+                this.color = color;
+                this.width = width;
+                this.alpha = 1.0;
+                this.dead = false;
+            }
+
+            update(speedMultiplier) {
+                this.alpha -= 0.15 * speedMultiplier;
+                if (this.alpha <= 0) {
+                    this.dead = true;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.width;
+                ctx.lineCap = "round";
+
+                ctx.beginPath();
+                ctx.moveTo(this.sx, this.sy);
+                ctx.lineTo(this.tx, this.ty);
+                ctx.stroke();
+
+                // 中心をさらに白っぽく
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = this.width * 0.4;
+                ctx.beginPath();
+                ctx.moveTo(this.sx, this.sy);
+                ctx.lineTo(this.tx, this.ty);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        /* --- パーティクル (火花) クラス --- */
+        class Particle {
+            constructor(x, y, color, speed, size) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = size || Math.random() * 3 + 1.5;
+                const angle = Math.random() * Math.PI * 2;
+                const spd = speed || Math.random() * 3 + 1;
+                this.vx = Math.cos(angle) * spd;
+                this.vy = Math.sin(angle) * spd;
+                this.alpha = 1.0;
+                this.decay = Math.random() * 0.03 + 0.015;
+                this.dead = false;
+            }
+
+            update(speedMultiplier) {
+                this.x += this.vx * speedMultiplier;
+                this.y += this.vy * speedMultiplier;
+                this.alpha -= this.decay * speedMultiplier;
+                if (this.alpha <= 0) {
+                    this.dead = true;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 各種エフェクト生成関数
+        function createExplosion(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color, Math.random() * 4 + 1.5, Math.random() * 3.5 + 2));
+            }
+        }
+
+        function createImpactSparks(x, y, color, count = 4) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color, Math.random() * 2 + 0.5, Math.random() * 2 + 1));
+            }
+        }
+
+        // 画面揺れパラメータ
+        let shakeIntensity = 0;
+        function shakeCanvas() {
+            shakeIntensity = 8;
+        }
+
+        /* -------------------------------------------------------------
+         * 5. WAVEシステム構築
+         * ------------------------------------------------------------- */
+        let waveQueue = [];
+        let spawnTimer = 0;
+
+        function startWave() {
+            if (state.isWaveActive || !state.isPlaying) return;
+            
+            state.wave++;
+            state.isWaveActive = true;
+            updateUI();
+
+            // キューに敵を詰め込む
+            waveQueue = generateWaveEnemies(state.wave);
+            spawnTimer = 0;
+        }
+
+        // WAVE難易度設計
+        function generateWaveEnemies(wave) {
+            const queue = [];
+            const waveFactor = 1.0 + (wave - 1) * 0.22; // レベルアップごとの敵HP倍率
+            
+            // 湧きルール
+            if (wave === 1) {
+                // WAVE 1: 基本ワームのみ
+                for (let i = 0; i < 6; i++) queue.push({type: 'normal', delay: 1000});
+            } else if (wave === 2) {
+                // WAVE 2: 高速ローダーの登場
+                for (let i = 0; i < 4; i++) queue.push({type: 'normal', delay: 800});
+                for (let i = 0; i < 3; i++) queue.push({type: 'fast', delay: 600});
+            } else if (wave === 3) {
+                // WAVE 3: 重装甲キャリア登場
+                queue.push({type: 'tank', delay: 100});
+                for (let i = 0; i < 6; i++) queue.push({type: 'normal', delay: 700});
+                for (let i = 0; i < 4; i++) queue.push({type: 'fast', delay: 500});
+            } else if (wave === 4) {
+                // WAVE 4: 複合強襲
+                for (let i = 0; i < 3; i++) queue.push({type: 'tank', delay: 1200});
+                for (let i = 0; i < 8; i++) queue.push({type: 'fast', delay: 400});
+            } else if (wave === 5) {
+                // WAVE 5: ボス第一形態
+                queue.push({type: 'boss', delay: 100});
+                for (let i = 0; i < 5; i++) queue.push({type: 'normal', delay: 800});
+            } else {
+                // WAVE 6以降: 無限・動的増殖ウェーブ
+                const totalStrength = 10 + wave * 5;
+                const enemyTypesAvailable = ['normal', 'fast', 'tank'];
+                if (wave >= 8) enemyTypesAvailable.push('boss');
+                
+                let strengthSum = 0;
+                while (strengthSum < totalStrength) {
+                    const randomType = enemyTypesAvailable[Math.floor(Math.random() * enemyTypesAvailable.length)];
+                    let delay = 600;
+                    let strCost = 1;
+                    
+                    if (randomType === 'fast') { delay = 450; strCost = 1.5; }
+                    if (randomType === 'tank') { delay = 1000; strCost = 3.5; }
+                    if (randomType === 'boss') { delay = 2000; strCost = 10; }
+                    
+                    queue.push({type: randomType, delay: delay});
+                    strengthSum += strCost;
+                }
+            }
+            return queue;
+        }
+
+        /* -------------------------------------------------------------
+         * 6. キャンバス描画エンジン (背景、グリッド、タワー範囲など)
+         * ------------------------------------------------------------- */
+        function drawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // スクリーンシェイク適用
+            ctx.save();
+            if (shakeIntensity > 0) {
+                const dx = (Math.random() - 0.5) * shakeIntensity;
+                const dy = (Math.random() - 0.5) * shakeIntensity;
+                ctx.translate(dx, dy);
+                shakeIntensity -= 0.5;
+            }
+
+            // A. 背景塗りつぶし
+            ctx.fillStyle = "#070a13";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // B. グリッドの描画 (うっすら光るサイバー調)
+            ctx.strokeStyle = "rgba(0, 243, 255, 0.05)";
+            ctx.lineWidth = 1;
+            for (let c = 0; c <= GRID_COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * CELL_SIZE, 0);
+                ctx.lineTo(c * CELL_SIZE, canvas.height);
+                ctx.stroke();
+            }
+            for (let r = 0; r <= GRID_ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * CELL_SIZE);
+                ctx.lineTo(canvas.width, r * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            // C. 侵入経路 (Path) の描画
+            ctx.save();
+            ctx.strokeStyle = "#112240";
+            ctx.lineWidth = CELL_SIZE - 2;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            ctx.moveTo(PATH_GRID[0].x * CELL_SIZE + CELL_SIZE/2, PATH_GRID[0].y * CELL_SIZE + CELL_SIZE/2);
+            for (let i = 1; i < PATH_GRID.length; i++) {
+                ctx.lineTo(PATH_GRID[i].x * CELL_SIZE + CELL_SIZE/2, PATH_GRID[i].y * CELL_SIZE + CELL_SIZE/2);
+            }
+            ctx.stroke();
+
+            // ネオンガイドライン (電脳レール)
+            ctx.strokeStyle = "rgba(0, 243, 255, 0.35)";
+            ctx.lineWidth = 4;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#00F3FF";
+            ctx.stroke();
+            ctx.restore();
+
+            // コア(終点)のハイライト
+            const lastWp = PATH_GRID[PATH_GRID.length - 1];
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#FF2D55";
+            ctx.fillStyle = "rgba(255, 45, 85, 0.2)";
+            ctx.strokeStyle = "#FF2D55";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(lastWp.x * CELL_SIZE + CELL_SIZE/2, lastWp.y * CELL_SIZE + CELL_SIZE/2, CELL_SIZE/2 - 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // D. マウスホバー中の枠プレビュー
+            if (hoveredCell) {
+                const cell = GRID_MAP[hoveredCell.r][hoveredCell.c];
+                ctx.save();
+                
+                if (cell.type === 'empty' && state.selectedShopType) {
+                    // タワー配置予定地の射程プレビュー
+                    const towerTemplate = TOWER_TYPES[state.selectedShopType];
+                    ctx.fillStyle = "rgba(0, 243, 255, 0.08)";
+                    ctx.strokeStyle = "rgba(0, 243, 255, 0.4)";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    const px = hoveredCell.c * CELL_SIZE + CELL_SIZE/2;
+                    const py = hoveredCell.r * CELL_SIZE + CELL_SIZE/2;
+                    ctx.arc(px, py, towerTemplate.range, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // セル枠のハイライト
+                    ctx.strokeStyle = "rgba(0, 243, 255, 0.8)";
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(hoveredCell.c * CELL_SIZE, hoveredCell.r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                } else if (cell.type === 'path' && state.selectedShopType) {
+                    // 配置不可 (赤枠)
+                    ctx.strokeStyle = "#FF3B30";
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(hoveredCell.c * CELL_SIZE, hoveredCell.r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                }
+                ctx.restore();
+            }
+
+            // E. 選択中タワーの射程範囲の描画
+            if (state.selectedTowerIndex !== -1) {
+                const selectedTower = towers[state.selectedTowerIndex];
+                ctx.save();
+                ctx.fillStyle = "rgba(0, 243, 255, 0.04)";
+                ctx.strokeStyle = "rgba(0, 243, 255, 0.35)";
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.arc(selectedTower.x, selectedTower.y, selectedTower.range, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                // 選択マーカー (円を囲うコーナーブラケット調)
+                ctx.setLineDash([]);
+                ctx.strokeStyle = "#00F3FF";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(selectedTower.gridX * CELL_SIZE + 2, selectedTower.gridY * CELL_SIZE + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+                ctx.restore();
+            }
+
+            // F. エンティティの描画
+            towers.forEach(t => t.draw());
+            enemies.forEach(e => { if (!e.dead) e.draw(); });
+            projectiles.forEach(p => p.draw());
+            particles.forEach(p => p.draw());
+
+            ctx.restore(); // スクリーンシェイク解除
+        }
+
+        /* -------------------------------------------------------------
+         * 7. ゲーム進行ロジック (アップデート処理)
+         * ------------------------------------------------------------- */
+        function updateGame() {
+            if (!state.isPlaying) return;
+
+            const speedMultiplier = state.gameSpeed;
+
+            // A. WAVE管理＆敵湧きシステム
+            if (state.isWaveActive && waveQueue.length > 0) {
+                spawnTimer += (1000 / 60) * speedMultiplier;
+                const nextEnemy = waveQueue[0];
+                if (spawnTimer >= nextEnemy.delay) {
+                    enemies.push(new Enemy(nextEnemy.type, 1.0 + (state.wave - 1) * 0.22));
+                    waveQueue.shift();
+                    spawnTimer = 0;
+                }
+            }
+
+            // WAVE終了の検知 (すべての敵が消滅かつ湧きが終わったとき)
+            if (state.isWaveActive && waveQueue.length === 0) {
+                const liveEnemies = enemies.filter(e => !e.dead);
+                if (liveEnemies.length === 0) {
+                    state.isWaveActive = false;
+                    enemies = []; // クリーンアップ
+                    state.gold += 50 + state.wave * 5; // WAVEクリアボーナス
+                    updateUI();
+                    
+                    if (state.autoWave) {
+                        state.nextWaveTimer = setTimeout(startWave, 1500);
+                    }
+                }
+            }
+
+            // B. 各エンティティ更新
+            towers.forEach(t => t.update(speedMultiplier));
+            enemies.forEach(e => e.update(speedMultiplier));
+            projectiles.forEach(p => p.update(speedMultiplier));
+            particles.forEach(p => p.update(speedMultiplier));
+
+            // 配列からデッドオブジェクト（消滅フラグ付き）を除去
+            projectiles = projectiles.filter(p => !p.dead);
+            particles = particles.filter(p => !p.dead);
+        }
+
+        /* -------------------------------------------------------------
+         * 8. UIの制御とインタラクション
+         * ------------------------------------------------------------- */
+        function updateUI() {
+            document.getElementById("stat-gold").innerText = state.gold;
+            document.getElementById("stat-wave").innerText = state.wave;
+            document.getElementById("stat-lives").innerText = state.lives;
+            document.getElementById("stat-score").innerText = state.score;
+
+            // ショップボタンのアフォーダンス更新 (所持金で購入可能か)
+            document.querySelectorAll(".shop-item").forEach(button => {
+                const type = button.dataset.type;
+                const cost = TOWER_TYPES[type].cost;
+                if (state.gold >= cost) {
+                    button.classList.remove("opacity-45", "cursor-not-allowed");
+                } else {
+                    button.classList.add("opacity-45");
+                }
+            });
+        }
+
+        // タワーショップ選択時の挙動
+        document.querySelectorAll(".shop-item").forEach(button => {
+            button.addEventListener("click", (e) => {
+                const clickedItem = e.currentTarget;
+                const type = clickedItem.dataset.type;
+
+                // 選択中の解除、もしくは切り替え
+                if (state.selectedShopType === type) {
+                    deselectShop();
+                } else {
+                    deselectTower(); // タワー選択は自動解除
+                    state.selectedShopType = type;
+                    
+                    // ハイライト効果
+                    document.querySelectorAll(".shop-item").forEach(btn => btn.classList.remove("neon-border-selected"));
+                    clickedItem.classList.add("neon-border-selected");
+                }
+            });
+        });
+
+        function deselectShop() {
+            state.selectedShopType = null;
+            document.querySelectorAll(".shop-item").forEach(btn => btn.classList.remove("neon-border-selected"));
+        }
+
+        // 設置済みタワー詳細情報の切り替え
+        function selectTower(index) {
+            deselectShop();
+            state.selectedTowerIndex = index;
+            const tower = towers[index];
+
+            if (!tower) {
+                deselectTower();
+                return;
+            }
+
+            document.getElementById("info-default").classList.add("hidden");
+            const detailPanel = document.getElementById("info-detail");
+            detailPanel.classList.remove("hidden");
+
+            document.getElementById("detail-name").innerText = tower.name;
+            document.getElementById("detail-level").innerText = `Lv. ${tower.level}`;
+            document.getElementById("detail-kills").innerText = `Kills: ${tower.kills}`;
+            document.getElementById("detail-damage").innerText = tower.damage;
+            document.getElementById("detail-range").innerText = tower.range;
+            document.getElementById("detail-speed").innerText = `${tower.fireRate}/s`;
+            document.getElementById("detail-effect").innerText = TOWER_TYPES[tower.type].effect;
+
+            // アップグレード価格と売却価格の設定
+            const upgradeCost = tower.getUpgradeCost();
+            const sellValue = tower.getSellValue();
+
+            document.getElementById("upgrade-cost").innerText = `Cost: ${upgradeCost}G`;
+            document.getElementById("sell-value").innerText = `${sellValue}G`;
+
+            // 所持金不足の場合はアップグレードボタンを無効化
+            const upgradeBtn = document.getElementById("btn-upgrade");
+            if (state.gold < upgradeCost) {
+                upgradeBtn.classList.add("opacity-50", "cursor-not-allowed");
+                upgradeBtn.disabled = true;
+            } else {
+                upgradeBtn.classList.remove("opacity-50", "cursor-not-allowed");
+                upgradeBtn.disabled = false;
+            }
+        }
+
+        function deselectTower() {
+            state.selectedTowerIndex = -1;
+            document.getElementById("info-default").classList.remove("hidden");
+            document.getElementById("info-detail").classList.add("hidden");
+        }
+
+        // アップグレード＆売却ボタンハンドラー
+        document.getElementById("btn-upgrade").addEventListener("click", () => {
+            if (state.selectedTowerIndex !== -1) {
+                towers[state.selectedTowerIndex].upgrade();
+            }
+        });
+
+        document.getElementById("btn-sell").addEventListener("click", () => {
+            if (state.selectedTowerIndex !== -1) {
+                const tower = towers[state.selectedTowerIndex];
+                const sellValue = tower.getSellValue();
+                
+                // グリッドを空きに変更
+                GRID_MAP[tower.gridY][tower.gridX].type = 'empty';
+                GRID_MAP[tower.gridY][tower.gridX].towerIndex = -1;
+                
+                // パーティクル発生
+                createExplosion(tower.x, tower.y, "#94a3b8", 8);
+                
+                // タワー配列から削除
+                towers.splice(state.selectedTowerIndex, 1);
+                
+                // 残りのタワーのグリッドマップインデックス参照を修正
+                rebuildGridTowerIndices();
+
+                state.gold += sellValue;
+                updateUI();
+                deselectTower();
+            }
+        });
+
+        // タワーが削除された後に、全セルのインデックス参照を再構成する
+        function rebuildGridTowerIndices() {
+            // 一旦クリア
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    if (GRID_MAP[r][c].type === 'tower') {
+                        GRID_MAP[r][c].type = 'empty';
+                        GRID_MAP[r][c].towerIndex = -1;
+                    }
+                }
+            }
+            // タワーのある場所を再セット
+            towers.forEach((tower, index) => {
+                GRID_MAP[tower.gridY][tower.gridX].type = 'tower';
+                GRID_MAP[tower.gridY][tower.gridX].towerIndex = index;
+            });
+        }
+
+        /* -------------------------------------------------------------
+         * 9. マウス・タッチ操作イベントの処理
+         * ------------------------------------------------------------- */
+        function getGridCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            // キャンバスの実寸と論理寸 (800x480) からスケール値を計算
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const x = (clientX - rect.left) * scaleX;
+            const y = (clientY - rect.top) * scaleY;
+
+            const c = Math.floor(x / CELL_SIZE);
+            const r = Math.floor(y / CELL_SIZE);
+
+            if (c >= 0 && c < GRID_COLS && r >= 0 && r < GRID_ROWS) {
+                return { r, c };
+            }
+            return null;
+        }
+
+        // ホバー処理 (デスクトップ)
+        canvas.addEventListener("mousemove", (e) => {
+            hoveredCell = getGridCoordinates(e);
+        });
+
+        canvas.addEventListener("mouseleave", () => {
+            hoveredCell = null;
+        });
+
+        // クリック / タップ処理
+        function handleInteraction(e) {
+            e.preventDefault();
+            const coord = getGridCoordinates(e);
+            if (!coord) return;
+
+            const cell = GRID_MAP[coord.r][coord.c];
+
+            if (state.selectedShopType) {
+                // ショップからタワーを購入して配置を試みる
+                if (cell.type === 'empty') {
+                    const cost = TOWER_TYPES[state.selectedShopType].cost;
+                    if (state.gold >= cost) {
+                        state.gold -= cost;
+                        
+                        const newTower = new Tower(state.selectedShopType, coord.c, coord.r);
+                        towers.push(newTower);
+                        
+                        cell.type = 'tower';
+                        cell.towerIndex = towers.length - 1;
+
+                        SE.playUpgrade();
+                        createExplosion(newTower.x, newTower.y, newTower.color, 10);
+                        
+                        deselectShop();
+                        updateUI();
+                    }
+                } else if (cell.type === 'tower') {
+                    // タワーが既にいる場合は、そのタワーの選択に切り替える
+                    selectTower(cell.towerIndex);
+                } else {
+                    deselectShop();
+                }
+            } else {
+                // 通常選択
+                if (cell.type === 'tower') {
+                    selectTower(cell.towerIndex);
+                } else {
+                    deselectTower();
+                }
+            }
+        }
+
+        canvas.addEventListener("mousedown", handleInteraction);
+        // モバイルタッチ対応
+        canvas.addEventListener("touchstart", handleInteraction, { passive: false });
+
+        /* -------------------------------------------------------------
+         * 10. コントロールボタンなどのイベントリスナー
+         * ------------------------------------------------------------- */
+        document.getElementById("btn-start").addEventListener("click", () => {
+            document.getElementById("start-overlay").classList.add("hidden");
+            startGame();
+        });
+
+        document.getElementById("btn-restart").addEventListener("click", () => {
+            document.getElementById("gameover-overlay").classList.add("hidden");
+            resetGame();
+            startGame();
+        });
+
+        document.getElementById("btn-reset-current").addEventListener("click", () => {
+            if (confirm("現在のゲームを初期化して最初からやり直しますか？")) {
+                resetGame();
+                startGame();
+            }
+        });
+
+        document.getElementById("btn-next-wave").addEventListener("click", () => {
+            startWave();
+        });
+
+        document.getElementById("chk-auto-wave").addEventListener("change", (e) => {
+            state.autoWave = e.target.checked;
+            if (state.autoWave && !state.isWaveActive) {
+                startWave();
+            }
+        });
+
+        // 速度変更
+        const spd1 = document.getElementById("btn-speed-1");
+        const spd2 = document.getElementById("btn-speed-2");
+        const spd4 = document.getElementById("btn-speed-4");
+
+        function setSpeed(spd) {
+            state.gameSpeed = spd;
+            [spd1, spd2, spd4].forEach(btn => {
+                btn.classList.remove("bg-cyan-500", "text-slate-950");
+                btn.classList.add("bg-slate-800", "text-slate-400");
+            });
+
+            if (spd === 1) {
+                spd1.classList.add("bg-cyan-500", "text-slate-950");
+                spd1.classList.remove("bg-slate-800", "text-slate-400");
+            } else if (spd === 2) {
+                spd2.classList.add("bg-cyan-500", "text-slate-950");
+                spd2.classList.remove("bg-slate-800", "text-slate-400");
+            } else if (spd === 3) {
+                spd4.classList.add("bg-cyan-500", "text-slate-950");
+                spd4.classList.remove("bg-slate-800", "text-slate-400");
+            }
+        }
+
+        spd1.addEventListener("click", () => setSpeed(1));
+        spd2.addEventListener("click", () => setSpeed(2));
+        spd4.addEventListener("click", () => setSpeed(3));
+
+        // 音量トグル
+        const soundBtn = document.getElementById("btn-sound");
+        const soundOn = document.getElementById("icon-sound-on");
+        const soundOff = document.getElementById("icon-sound-off");
+
+        soundBtn.addEventListener("click", () => {
+            SE.muted = !SE.muted;
+            if (SE.muted) {
+                soundOn.classList.add("hidden");
+                soundOff.classList.remove("hidden");
+            } else {
+                soundOn.classList.remove("hidden");
+                soundOff.classList.add("hidden");
+            }
+        });
+
+        /* -------------------------------------------------------------
+         * 11. ゲームの開始・停止・ループ制御
+         * ------------------------------------------------------------- */
+        function startGame() {
+            state.isPlaying = true;
+            updateUI();
+        }
+
+        function endGame() {
+            state.isPlaying = false;
+            document.getElementById("gameover-overlay").classList.remove("hidden");
+            document.getElementById("final-score").innerText = state.score;
+            document.getElementById("final-wave").innerText = `WAVE ${state.wave} 突破`;
+        }
+
+        function resetGame() {
+            // 初期化
+            state = {
+                gold: 320,
+                lives: 20,
+                score: 0,
+                wave: 0,
+                isPlaying: false,
+                isWaveActive: false,
+                gameSpeed: 1,
+                autoWave: document.getElementById("chk-auto-wave").checked,
+                selectedShopType: null,
+                selectedTowerIndex: -1,
+                nextWaveTimer: null
+            };
+
+            towers = [];
+            enemies = [];
+            projectiles = [];
+            particles = [];
+            hoveredCell = null;
+
+            clearTimeout(state.nextWaveTimer);
+
+            // グリッドマップクリア
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    if (GRID_MAP[r][c].type === 'tower') {
+                        GRID_MAP[r][c].type = 'empty';
+                        GRID_MAP[r][c].towerIndex = -1;
+                    }
+                }
+            }
+
+            setSpeed(1);
+            deselectTower();
+            deselectShop();
+            updateUI();
+        }
+
+        // ループ関数
+        function gameLoop() {
+            updateGame();
+            drawCanvas();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ページロード完了後にループを開始
+        window.onload = function () {
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
